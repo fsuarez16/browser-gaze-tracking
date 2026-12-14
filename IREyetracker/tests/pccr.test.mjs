@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {detectEye,fitCalibration,predict,validationSummary} from '../pccr.js';
+function eye({glint=true,second=false,pupil=true,dx=0,dy=0}={}){const w=100,h=60,data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=130;if(pupil&&((x-50-dx)/11)**2+((y-30-dy)/9)**2<1)v=22;if(glint&&Math.hypot(x-53-dx,y-28-dy)<=1.5)v=255;if(second&&Math.hypot(x-46-dx,y-29-dy)<=1.5)v=255;const i=(y*w+x)*4;data.set([v,v,v,255],i)}return{data,w,h}}
+test('pupil and glint are measured from pixels',()=>{const e=eye(),d=detectEye(e.data,e.w,e.h);assert.equal(d.valid,true);assert.ok(Math.abs(d.pupil.x-50)<.5);assert.ok(Math.abs(d.glint.x-53)<.1);assert.ok(Math.abs(d.vector.x+.03)<.005)});
+test('common translation preserves pupil-glint vector',()=>{const a=eye(),b=eye({dx:9,dy:4}),d=detectEye(a.data,a.w,a.h),f=detectEye(b.data,b.w,b.h);assert.ok(Math.hypot(d.vector.x-f.vector.x,d.vector.y-f.vector.y)<1e-9)});
+test('missing glint never yields gaze features',()=>{const e=eye({glint:false});assert.equal(detectEye(e.data,e.w,e.h).valid,false)});
+test('competing reflections rejected',()=>{const e=eye({second:true});assert.match(detectEye(e.data,e.w,e.h).reason,/Ambiguous/)});
+test('compact rectangular dark object with a highlight is not a pupil',()=>{const e=eye({pupil:false,glint:false});for(let y=23;y<=37;y++)for(let x=40;x<=60;x++)e.data.set([22,22,22,255],(y*e.w+x)*4);for(let y=27;y<=29;y++)for(let x=52;x<=54;x++)e.data.set([255,255,255,255],(y*e.w+x)*4);const result=detectEye(e.data,e.w,e.h);assert.equal(result.valid,false);assert.match(result.reason,/boundary/)});
+test('no dark pupil and low resolution rejected',()=>{const e=eye({pupil:false});assert.equal(detectEye(e.data,e.w,e.h).valid,false);assert.equal(detectEye(new Uint8ClampedArray(20*10*4),20,10).valid,false)});
+test('quadratic calibration predicts held-out synthetic points',()=>{const samples=[];for(const x of [-.1,0,.1])for(const y of [-.08,0,.08])samples.push({vector:{x,y},target:{x:.5+3*x+2*x*y,y:.5+4*y+x*x}});const model=fitCalibration(samples),p=predict(model,{x:.04,y:-.03});assert.ok(Math.abs(p.x-(.5+.12-.0024))<.001);assert.ok(Math.abs(p.y-(.5-.12+.0016))<.001)});
+test('degenerate and nonfinite calibration fail',()=>{assert.throws(()=>fitCalibration(Array.from({length:9},()=>({vector:{x:0,y:0},target:{x:.5,y:.5}}))));assert.throws(()=>fitCalibration([]))});
+test('validation reports un-clipped pixel distance',()=>{const r=validationSummary([{target:{x:0,y:0},predicted:{x:1,y:1}}],300,400);assert.equal(r.meanPx,500);assert.equal(r.p95Px,500)});
+test('ridge cannot hide an unobservable quadratic design',()=>{const samples=Array.from({length:9},(_,i)=>{const a=i*Math.PI*2/9;return {vector:{x:.1*Math.cos(a),y:.1*Math.sin(a)},target:{x:.5+.3*Math.cos(a),y:.5+.3*Math.sin(a)}}});assert.throws(()=>fitCalibration(samples),/rank deficient/)});

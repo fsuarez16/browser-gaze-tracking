@@ -1,7 +1,7 @@
 {
   "name": "pca-webcam-gaze-tracker",
   "version": "1.0.0",
-  "description": "Eye tracking with MediaPipe, OpenCV.js, native JavaScript PCA, personalized calibration, and head-pose compensation.",
+  "description": "Privacy-first browser eye tracking with MediaPipe, OpenCV.js, native JavaScript PCA, personalized calibration, and head-pose compensation.",
   "private": true,
   "type": "module",
   "keywords": [
@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/core.test.mjs"
+    "test": "node tests/core.test.mjs && node tests/evaluation.test.mjs && node tests/fixation-review.test.mjs && node tests/fixation-integration.test.mjs && node tests/worker.test.mjs && node tests/worker-client.test.mjs"
   },
   "engines": {
     "node": ">=18"

@@ -1,0 +1,11 @@
+{
+  "name": "ir-pccr-eyetracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check app.js && node --check eye-model-3d.js && node --check pccr.js && node --check pupil-detector.js && node --check eye-regions.js && node --check vision-loader.js && node --check session.js && node --check frame-budget.js && node --check thresholds.js && node --check threshold-stability.js && node --check glint-track.js && node --check two-light-tracker.js && node --check two-light-calibration.js && node --check p1-refinement.js && node --check validation-metrics.js && node --check iris-edge-detector.js && node --check center-mode.js && node --check diagnostic-recording.js && node --check diagnostic-controls.js && node --check eye-video.js && node --check replay.js && node --check swirski-core.js && node --check swirski-worker.js && node --check swirski-client.js && node --check glint-exclusion.js && node --check swirski-diagnostics.js && node --check ellipse-filter.js && node --check limbus-detector.js && node --check washout-recovery.js",
+    "prepare:swirski": "node native/prepare-swirski.mjs"
+  }
+}

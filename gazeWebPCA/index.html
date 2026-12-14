@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Private, browser-native webcam gaze estimation with local calibration.">
   <title>PCA-Enhanced Webcam Gaze Tracker</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <main>
@@ -71,7 +71,11 @@
         <div class="screen-settings">
           <label>Screen diagonal <input id="screenInches" type="number" min="8" max="80" step="0.1" value="24"> in</label>
           <label>Viewing distance <input id="viewDistance" type="number" min="20" max="150" step="1" value="60"> cm</label>
+          <label>Interpupillary distance <input id="userIpd" type="number" min="45" max="80" step="0.5" value="63"> mm</label>
         </div>
+        <div class="physical-actions"><button id="physicalScreenBtn">Calibrate physical screen</button><button id="useCameraDistanceBtn" disabled>Use camera distance</button></div>
+        <small id="screenScaleStatus" class="setting-note">Degrees currently use the entered screen diagonal.</small>
+        <small id="estimatedDistance" class="setting-note">Camera distance estimate unavailable.</small>
         <div class="benchmark-box">
           <label>Benchmark condition
             <select id="benchmarkCondition">
@@ -88,6 +92,23 @@
       </aside>
     </section>
 
+    <section id="fixationReview" class="fixation-review" hidden aria-labelledby="fixationReviewTitle">
+      <h2 id="fixationReviewTitle">Calibration fixation review</h2>
+      <p>Compare the numbered calibration targets with the estimated gaze positions.</p>
+      <figure>
+        <figcaption>Each number stays where its target appeared during calibration. Small dots show where the model estimated your gaze for each sample, in the same color as its target. Estimates outside the screen fall outside the plot. Select a number to inspect or repeat it.</figcaption>
+        <svg id="fixationPlot" viewBox="0 0 600 340" role="img" aria-label="Calibration targets and estimated gaze positions. Use the target menu below to select a fixation."></svg>
+      </figure>
+      <p id="fixationSummary" role="status" aria-live="polite"></p>
+      <pre id="fixationDetails"></pre>
+      <div class="fixation-actions">
+        <label for="repeatDot">Calibration target</label>
+        <select id="repeatDot"></select>
+        <button id="repeatFixation" type="button" disabled>Repeat selected fixation</button>
+      </div>
+      <p class="fixation-note">Calibration-fit errors use the same samples used for training. After repeating a fixation, run Validate on separate targets to measure accuracy.</p>
+    </section>
+
     <section id="pcaPanel" class="pca-panel" hidden>
       <div><p class="kicker">03 / PCA MODEL</p><h2>What the gaze model learned</h2><p>Each grayscale tile shows the normalized face patch followed by the left and right eye patches, comparable to the feature blocks exposed by the reference captures. Components show variation, not stored camera frames.</p></div>
       <div><canvas id="pcaMean" width="96" height="24" aria-label="PCA mean face and eye feature blocks"></canvas><small>Mean features · face 20×24 · left eye 36×20 · right eye 36×20</small></div>
@@ -99,6 +120,17 @@
     <div class="calibration-info"><strong id="calibrationTitle">Look at the target</strong><span id="calibrationProgress">1 / 17</span><small>Keep your head comfortable and follow all 17 targets with your eyes.</small></div>
     <button id="cancelCalibration" aria-label="Cancel calibration">×</button>
     <div id="calibrationTarget" class="calibration-target"><i></i></div>
+  </div>
+
+  <div id="physicalCalibrationLayer" class="physical-calibration-layer" hidden role="dialog" aria-modal="true" aria-labelledby="physicalCalibrationTitle">
+    <div class="physical-calibration-card">
+      <h2 id="physicalCalibrationTitle">Match a bank card</h2>
+      <p>Hold a standard bank card against the screen and adjust the rectangle until both widths match. Keep this window on the same monitor and do not change browser zoom afterward.</p>
+      <div class="card-stage"><div id="cardReference" class="card-reference">85.60 mm</div></div>
+      <label>Reference width <input id="cardWidthRange" type="range" min="160" max="600" step="1" value="320"></label>
+      <output id="cardWidthOutput">320 px</output>
+      <div class="physical-dialog-actions"><button id="cancelScreenScaleBtn">Cancel</button><button id="saveScreenScaleBtn">Save screen scale</button></div>
+    </div>
   </div>
 
   <script>
@@ -116,7 +148,7 @@
     });
   </script>
   <script type="module">
-    import("./app-v2.js?v=48").then(() => { window.__webcamGazeTrackerLoaded = true; }).catch(error => {
+    import("./app-v2.js?v=56").then(() => { window.__webcamGazeTrackerLoaded = true; }).catch(error => {
       const status = document.getElementById("status");
       status.textContent = `Startup error: ${error?.message || error}`;
       status.style.color = "#b7441d";

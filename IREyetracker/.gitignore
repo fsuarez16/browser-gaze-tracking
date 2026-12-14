@@ -1,0 +1,25 @@
+# Dependencies and generated native builds
+node_modules/
+/build/
+/vendor/opencv/
+/vendor/swirski-pupiltracker/.git/
+/tools/ninja/
+CMakeUserPresets.json
+*.tsbuildinfo
+/coverage/
+
+# Local settings and logs
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local gaze and eye-image exports
+pccr-session-*.json
+eye-diagnostic-*.json
+eye-preview-*.webm
+eye-preview-*.mp4

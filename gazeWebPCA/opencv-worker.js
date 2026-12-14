@@ -1,5 +1,6 @@
 let cvApi;
 importScripts("./patch-geometry.js?v=1");
+importScripts("./lighting-math.js?v=1");
 
 async function boot() {
   try {
@@ -12,8 +13,8 @@ async function boot() {
       });
     }
     if (!cvApi?.warpAffine || !cvApi?.cvtColor) throw new Error(`Required OpenCV.js functions are unavailable (warpAffine: ${typeof cvApi?.warpAffine}, cvtColor: ${typeof cvApi?.cvtColor}).`);
-    console.log("OpenCV.js worker ready");
-    postMessage({ type: "ready" });
+    console.log("OpenCV.js worker ready with lighting-robust patch preprocessing");
+    postMessage({ type: "ready", preprocessing: LightingMath.CONFIG });
   } catch (error) { postMessage({ type: "error", error: error.message || String(error) }); }
 }
 
@@ -37,9 +38,12 @@ function patch(frame, points, width=36, height=20) {
     transform=cvApi.matFromArray(2,3,cvApi.CV_64F,[...solve([dst[0],dst[2],dst[4]]),...solve([dst[1],dst[3],dst[5]])]); output=new cvApi.Mat();
     cvApi.warpAffine(frame,output,transform,new cvApi.Size(width,height),cvApi.INTER_LINEAR,cvApi.BORDER_REFLECT_101??cvApi.BORDER_REPLICATE,new cvApi.Scalar(0,0,0,255));
     gray=new cvApi.Mat(); cvApi.cvtColor(output,gray,cvApi.COLOR_RGBA2GRAY);
-    const values=Array.from(gray.data,value=>value/255), average=values.reduce((sum,value)=>sum+value,0)/values.length;
-    const deviation=Math.sqrt(values.reduce((sum,value)=>sum+(value-average)**2,0)/values.length)||1;
-    return values.map(value=>(value-average)/deviation);
+    const processed=LightingMath.preprocessGrayscale(Array.from(gray.data),width,height,width===20&&height===24?"face":"eye");
+    // Exposure is advisory. Returning null here disabled the complete gaze
+    // pipeline whenever any tiny patch crossed a threshold, forcing 0% confidence.
+    // CLAHE cannot create missing detail, but the finite normalized vector is
+    // still safer than treating a tracked face as lost.
+    return processed.values;
   } finally { srcPts?.delete(); dstPts?.delete(); transform?.delete(); output?.delete(); gray?.delete(); }
 }
 

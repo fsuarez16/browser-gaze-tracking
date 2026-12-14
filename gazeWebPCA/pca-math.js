@@ -1,4 +1,5 @@
-// Browser-native PCA math module. 
+import "./lighting-math.js";
+// Browser-native PCA math module. No Python, server API, WebAssembly, or external service.
 const average = values => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
 
 export function fit(rows, componentCount = 12) {
@@ -36,18 +37,33 @@ export function fit(rows, componentCount = 12) {
     sampleVectors.push(vector);components.push(component); eigenvalues.push(eigenvalue);
   }
   if (!components.length) throw new Error("PCA could not find a varying eye component");
-  return {mean, components, eigenvalues, backend: "Native JavaScript PCA math"};
+  const totalVariance=centered.reduce((sum,row)=>sum+row.reduce((rowSum,value)=>rowSum+value*value,0),0)/sampleCount;
+  const explainedVariance=totalVariance>0?Math.min(1,eigenvalues.reduce((sum,value)=>sum+value,0)/totalVariance):0;
+  return {mean, components, eigenvalues, totalVariance, explainedVariance, backend: "Native JavaScript PCA math"};
+}
+
+export function fitForVariance(rows, {target=.97, minimum=6, maximum=24}={}) {
+  const fitted=fit(rows,Math.min(maximum,rows.length-1,rows[0]?.length||0));
+  const selection=globalThis.LightingMath.selectComponentCount(fitted.eigenvalues,fitted.totalVariance,target,minimum);
+  fitted.components=fitted.components.slice(0,selection.count);
+  fitted.eigenvalues=fitted.eigenvalues.slice(0,selection.count);
+  fitted.varianceTarget=target;
+  fitted.explainedVariance=selection.explainedVariance;
+  fitted.componentCap=maximum;
+  fitted.capped=selection.capped;
+  return fitted;
 }
 
 export function project(row, model) {
   return model.components.map(component => component.reduce((sum, value, j) => sum + value * (row[j] - model.mean[j]), 0));
 }
 
-export function fuse(models, componentCount=12) {
+export function fuse(models, options={target:.97,minimum:6,maximum:24}) {
   const valid=models.filter(model=>model?.mean?.length&&model.components?.length&&model.eigenvalues?.length);
   if(valid.length<2)return valid[0];
   const rows=[];for(const model of valid){rows.push([...model.mean]);model.components.forEach((component,index)=>{const scale=Math.sqrt(Math.max(0,model.eigenvalues[index]||0));rows.push(model.mean.map((value,j)=>value+scale*component[j]));rows.push(model.mean.map((value,j)=>value-scale*component[j]))})}
-  const result=fit(rows,componentCount);result.backend="Native JavaScript fused PCA math";return result;
+  const policy=typeof options==="number"?{target:.97,minimum:Math.min(6,options),maximum:options}:options;
+  const result=fitForVariance(rows,policy);result.backend="Native JavaScript fused PCA math";return result;
 }
 
 // Conditional reconstruction for a joint [input | scaled output] PCA model.
